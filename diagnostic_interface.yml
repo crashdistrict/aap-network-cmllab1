@@ -1,0 +1,68 @@
+---
+# Diagnostic d'une interface signalée par Zabbix.
+# Lecture seule : uniquement des commandes « show », aucune configuration.
+- name: Diagnostic d'interface, lecture seule
+  hosts: all
+  gather_facts: false
+
+  vars:
+    # Exemple reçu : Cisco IOS: Interface Gi0/1(vers R2): Link down
+    zabbix_alerte: ''
+    zabbix_evenement: ''
+    # Seul un nom d'interface de forme normale est repris dans les commandes.
+    trouvee: "{{ zabbix_alerte | regex_search('Interface \\[?([A-Za-z][A-Za-z-]*[0-9][0-9/.:]*)[(\\]: ]', '\\1') }}"
+    interface: "{{ trouvee[0] if trouvee else '' }}"
+
+  tasks:
+    - name: Refuser de viser plusieurs machines
+      ansible.builtin.assert:
+        that: ansible_play_hosts_all | length == 1
+        fail_msg: "Indiquez une seule machine dans le champ Limit."
+        quiet: true
+
+    - name: Rappeler l'alerte
+      ansible.builtin.debug:
+        msg: "Alerte {{ zabbix_evenement or 'manuelle' }} : {{ zabbix_alerte or 'aucune' }}. Interface : {{ interface or 'non reconnue' }}"
+
+    - name: Vue d'ensemble des interfaces
+      cisco.ios.ios_command:
+        commands: show ip interface brief
+      register: resume
+
+    - name: Afficher la vue d'ensemble
+      ansible.builtin.debug:
+        var: resume.stdout_lines[0]
+
+    - name: Diagnostic de l'interface en cause
+      when: interface | length > 0
+      block:
+        - name: État de l'interface
+          cisco.ios.ios_command:
+            commands: "show interfaces {{ interface }}"
+          register: etat
+
+        - name: Afficher l'état
+          ansible.builtin.debug:
+            var: etat.stdout_lines[0]
+
+        # Le journal du routeur utilise le nom complet, donné en tête de « show interfaces ».
+        - name: Journal de l'interface
+          cisco.ios.ios_command:
+            commands: "show logging | include {{ etat.stdout[0] | regex_search('[A-Za-z][A-Za-z-]*[0-9][0-9/.:]*') | default(interface, true) }}"
+          register: journal
+          failed_when: false
+
+        - name: Afficher le journal
+          ansible.builtin.debug:
+            var: journal.stdout_lines[0] | default(journal.msg) | default('')
+
+        # CDP peut être désactivé : ce n'est pas un échec du diagnostic.
+        - name: Voisin CDP
+          cisco.ios.ios_command:
+            commands: "show cdp neighbors {{ interface }} detail"
+          register: voisin
+          failed_when: false
+
+        - name: Afficher le voisin
+          ansible.builtin.debug:
+            var: voisin.stdout_lines[0] | default(voisin.msg) | default('')
