@@ -27,7 +27,7 @@
       action:
         run_job_template:
           name: DIAGNOSTIC_INTERFACE
-          organization: Default
+          organization: "Network_Team_CML"
           include_events: false
           job_args:
             limit: "{{ event.payload.machine }}"
