@@ -1,0 +1,36 @@
+---
+# Reçoit les alertes de Zabbix et lance le diagnostic en lecture seule.
+# Dans AAP, la source ci-dessous est remplacée par le flux d'événements (event stream).
+- name: Alertes Zabbix
+  hosts: all
+  # Une tâche lente ne doit pas retarder le diagnostic des autres routeurs.
+  execution_strategy: parallel
+  sources:
+    - name: zabbix
+      ansible.eda.webhook:
+        host: 127.0.0.1
+        port: 5000
+
+  rules:
+    - name: Interface tombée sur un routeur du labo
+      # Seuls les routeurs listés ici peuvent être visés.
+      condition: >-
+        event.payload.machine is regex("^(LAB01-R[0-9]+-CML|cml_lan1_r[0-9]+)$")
+        and event.payload.alerte is search("Link down")
+        and event.payload.alerte is not search("[{][{%#]")
+      # Une fois par routeur et par alerte toutes les 10 minutes.
+      throttle:
+        once_within: 10 minutes
+        group_by_attributes:
+          - event.payload.machine
+          - event.payload.declencheur
+      action:
+        run_job_template:
+          name: DIAGNOSTIC_INTERFACE
+          organization: Default
+          include_events: false
+          job_args:
+            limit: "{{ event.payload.machine }}"
+            extra_vars:
+              zabbix_alerte: "{{ event.payload.alerte }}"
+              zabbix_evenement: "{{ event.payload.evenement }}"
