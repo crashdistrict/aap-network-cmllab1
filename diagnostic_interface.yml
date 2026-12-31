@@ -15,10 +15,10 @@
     # À compléter. Un routeur absent de la liste n'est pas testé.
     adresses_loopback:
       LAB01-R1-CML: 1.1.1.1
-      # LAB01-R2-CML: 0.0.0.0
-      # LAB01-R3-CML: 0.0.0.0
-      # LAB01-R4-CML: 0.0.0.0
-      # LAB01-R5-CML: 0.0.0.0
+      LAB01-R2-CML: 2.2.2.2
+      LAB01-R3-CML: 3.3.3.3
+      LAB01-R4-CML: 4.4.4.4
+      LAB01-R5-CML: 5.5.5.5
     # Un chemin par ce port ne prouve rien sur le réseau du labo.
     interface_gestion: GigabitEthernet4
     # Seul un nom d'interface de forme normale est repris dans les commandes.
